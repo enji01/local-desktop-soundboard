@@ -171,3 +171,36 @@ def test_main_window_volume_sliders_update_engine_and_autosave(tmp_path):
     assert reloaded.volumes.virtual_output == 1.2
     assert reloaded.volumes.monitor == 0.5
     window.close()
+
+
+def test_main_window_updates_playing_indicator_level_meter_and_error_banner(tmp_path):
+    _get_offscreen_app()
+    cfg_path = tmp_path / "config.json"
+    wav_file = tmp_path / "ping.wav"
+    wav_file.write_bytes(b"RIFFfake")
+
+    window = MainWindow(
+        config=AppConfig(),
+        config_path=cfg_path,
+        hotkey_service=_make_fake_hotkey_service(),
+    )
+    window.import_sound_paths([wav_file])
+    sound_id = window.config.sounds[0].id
+    card = window._cards_by_id[sound_id]
+
+    assert card.playing_label.isHidden() is True
+    window._apply_active_sounds({sound_id})
+    assert card.is_playing is True
+    assert card.playing_label.isHidden() is False
+
+    window._apply_active_sounds(set())
+    assert card.is_playing is False
+    assert card.playing_label.isHidden() is True
+
+    window._apply_level_meter(0.65)
+    assert window.level_meter.value() == 65
+
+    window.show_status_message("Virtual Cable terputus: device removed")
+    assert window.status_banner.isHidden() is False
+    assert "Virtual Cable terputus" in window.status_label.text()
+    window.close()

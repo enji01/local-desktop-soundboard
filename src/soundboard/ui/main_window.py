@@ -45,6 +45,14 @@ class HotkeyBridge(QObject):
     stop_all_triggered = Signal()
 
 
+class EngineSignalBridge(QObject):
+    """Thread-safe Qt signal bridge from AudioEngine worker thread to UI main thread."""
+
+    level_updated = Signal(float)
+    error_occurred = Signal(str)
+    active_changed = Signal(object)
+
+
 class MainWindow(QMainWindow):
     """Primary desktop window with Header Bar, Sound Pad Grid, and Master Audio Bar."""
 
@@ -60,9 +68,17 @@ class MainWindow(QMainWindow):
         self.config = config
         self._config_path = config_path
         self._on_config_changed = on_config_changed
+        self._engine_bridge = EngineSignalBridge(self)
+        self._engine_bridge.level_updated.connect(self._apply_level_meter)
+        self._engine_bridge.error_occurred.connect(self.show_status_message)
+        self._engine_bridge.active_changed.connect(self._apply_active_sounds)
+
         self.audio_engine = audio_engine or AudioEngine(
             devices=config.devices,
             volumes=config.volumes,
+            on_error=self._engine_bridge.error_occurred.emit,
+            on_level=self._engine_bridge.level_updated.emit,
+            on_active_changed=self._engine_bridge.active_changed.emit,
         )
         self._hotkey_bridge = HotkeyBridge(self)
         self._hotkey_bridge.sound_triggered.connect(self.play_sound_by_id)
@@ -229,6 +245,14 @@ class MainWindow(QMainWindow):
         """Display non-blocking warning/error message in banner."""
         self.status_label.setText(message)
         self.status_banner.setVisible(bool(message))
+
+    def _apply_level_meter(self, level: float) -> None:
+        pct = max(0, min(100, int(round(level * 100))))
+        self.level_meter.setValue(pct)
+
+    def _apply_active_sounds(self, active_ids: set[str]) -> None:
+        for sound_id, card in self._cards_by_id.items():
+            card.set_playing(sound_id in active_ids)
 
     def refresh_grid(self) -> None:
         """Render Empty State or SoundCard grid from current configuration."""

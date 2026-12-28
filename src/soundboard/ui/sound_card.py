@@ -64,6 +64,11 @@ class SoundCard(QFrame):
         self.missing_label.setVisible(not file_available)
         layout.addWidget(self.missing_label)
 
+        self.playing_label = QLabel("● Sedang berbunyi")
+        self.playing_label.setObjectName("PlayingBadge")
+        self.playing_label.setVisible(self.is_playing)
+        layout.addWidget(self.playing_label)
+
         vol_row = QHBoxLayout()
         vol_row.setSpacing(8)
         pct = int(round(item.volume * 100))
@@ -98,8 +103,9 @@ class SoundCard(QFrame):
         self.volume_changed.emit(self.sound_id, value / 100.0)
 
     def set_playing(self, playing: bool) -> None:
-        """Update playing visual border state."""
+        """Update playing visual border and status badge state."""
         self.is_playing = playing
+        self.playing_label.setVisible(playing)
         self.setProperty("playing", "true" if playing else "false")
         self.style().unpolish(self)
         self.style().polish(self)
