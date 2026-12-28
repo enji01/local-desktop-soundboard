@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from soundboard.audio_engine import AudioEngine
 from soundboard.config_store import save_config
 from soundboard.models import AppConfig
 from soundboard.ui.audio_setup_dialog import AudioSetupDialog
@@ -30,12 +32,17 @@ class MainWindow(QMainWindow):
         self,
         config: AppConfig,
         config_path: Path | None = None,
+        audio_engine: AudioEngine | None = None,
         on_config_changed: Callable[[AppConfig], None] | None = None,
     ) -> None:
         super().__init__()
         self.config = config
         self._config_path = config_path
         self._on_config_changed = on_config_changed
+        self.audio_engine = audio_engine or AudioEngine(
+            devices=config.devices,
+            volumes=config.volumes,
+        )
 
         self.setWindowTitle("Local Desktop Soundboard")
         self.resize(920, 620)
@@ -84,6 +91,7 @@ class MainWindow(QMainWindow):
 
         self.stop_all_btn = QPushButton(f"Stop All ({self.config.stop_all_hotkey})")
         self.stop_all_btn.setObjectName("StopAllButton")
+        self.stop_all_btn.clicked.connect(self.audio_engine.stop_all)
         layout.addWidget(self.stop_all_btn)
 
         self.audio_setup_btn = QPushButton("Audio Setup")
@@ -214,4 +222,10 @@ class MainWindow(QMainWindow):
         dialog = AudioSetupDialog(self.config.devices, parent=self)
         if dialog.exec() == AudioSetupDialog.DialogCode.Accepted:
             self.config.devices = dialog.selected_devices()
+            self.audio_engine.configure_devices(self.config.devices)
             self._persist_and_notify()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """Stop audio engine streams cleanly on window close."""
+        self.audio_engine.stop()
+        super().closeEvent(event)

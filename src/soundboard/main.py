@@ -15,6 +15,7 @@ def create_app(argv: list[str] | None = None) -> tuple[QApplication, MainWindow]
     app.setStyleSheet(DARK_STUDIO_QSS)
     config = load_config(get_default_config_path())
     window = MainWindow(config=config)
+    window.audio_engine.start()
     return app, window
 
 
