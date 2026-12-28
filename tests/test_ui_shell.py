@@ -2,8 +2,10 @@ import os
 
 from PySide6.QtWidgets import QApplication
 
-from soundboard.models import AppConfig, AudioDeviceConfig
+from soundboard.hotkey_manager import GlobalHotkeyService
+from soundboard.models import AppConfig, AudioDeviceConfig, SoundItem
 from soundboard.ui.audio_setup_dialog import AudioSetupDialog
+from soundboard.ui.edit_sound_dialog import EditSoundDialog
 from soundboard.ui.main_window import MainWindow
 from soundboard.ui.theme import DARK_STUDIO_QSS
 
@@ -17,10 +19,24 @@ def _get_offscreen_app() -> QApplication:
     return app
 
 
+def _make_fake_hotkey_service() -> GlobalHotkeyService:
+    fake_listener = type(
+        "FakeListener",
+        (),
+        {"start": lambda self: None, "stop": lambda self: None},
+    )
+    return GlobalHotkeyService(
+        on_trigger=lambda _sid: None,
+        on_stop_all=lambda: None,
+        listener_factory=lambda _m: fake_listener(),
+    )
+
+
 def test_main_window_renders_empty_state_and_persists_toggle(tmp_path):
     _get_offscreen_app()
     cfg_path = tmp_path / "config.json"
-    window = MainWindow(config=AppConfig(), config_path=cfg_path)
+    service = _make_fake_hotkey_service()
+    window = MainWindow(config=AppConfig(), config_path=cfg_path, hotkey_service=service)
 
     assert window.windowTitle() == "Local Desktop Soundboard"
     assert window.minimumWidth() == 720
@@ -28,7 +44,9 @@ def test_main_window_renders_empty_state_and_persists_toggle(tmp_path):
 
     window.disable_hotkeys_btn.setChecked(True)
     assert window.config.hotkeys_disabled is True
+    assert service._disabled is True
     assert cfg_path.is_file()
+    window.close()
 
 
 def test_audio_setup_dialog_warning_banner_visibility(monkeypatch):
@@ -84,7 +102,11 @@ def test_main_window_imports_sounds_and_flags_missing_file(tmp_path):
     wav_file = tmp_path / "boom.wav"
     wav_file.write_bytes(b"RIFFfake")
 
-    window = MainWindow(config=AppConfig(), config_path=cfg_path)
+    window = MainWindow(
+        config=AppConfig(),
+        config_path=cfg_path,
+        hotkey_service=_make_fake_hotkey_service(),
+    )
     window.import_sound_paths([wav_file])
 
     assert len(window.config.sounds) == 1
@@ -100,4 +122,18 @@ def test_main_window_imports_sounds_and_flags_missing_file(tmp_path):
 
     window.delete_sound_by_id(sound_id)
     assert window.config.sounds == []
+    window.close()
 
+
+def test_edit_sound_dialog_rejects_duplicate_hotkey():
+    _get_offscreen_app()
+    s1 = SoundItem(id="s1", name="Airhorn", file_path="a.wav", hotkey="ctrl+alt+1")
+    s2 = SoundItem(id="s2", name="Bell", file_path="b.wav", hotkey="")
+
+    dialog = EditSoundDialog(s2, existing_sounds=[s1, s2], stop_all_hotkey="ctrl+shift+s")
+    dialog.hotkey_input.setText("alt+ctrl+1")
+    dialog._on_save()
+
+    assert dialog.error_label.isHidden() is False
+    assert "Airhorn" in dialog.error_label.text()
+    assert dialog.result() == 0

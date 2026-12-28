@@ -26,7 +26,7 @@
 
 ## 🛠️ Epik 2: Pembangunan "Dapur" (Koleksi Audio Lokal & Global Hotkey)
 - [x] **E2-S1** `[P]` *(Depends: E1-S3)* **[Covers: FR-04, RULE-04]** — Manajemen koleksi audio lokal: tombol `+ Import Sound` (`.mp3`, `.wav`, `.ogg`), penyimpanan path asli, deteksi visual file hilang tanpa *crash*, serta Dialog Edit Sound (ubah nama, relokasi path, hapus item) (Issue #7).
-- [ ] **E2-S2** `[P]` *(Depends: E1-S3)* **[Covers: FR-05, RULE-05]** — Sistem Custom Global Hotkey: perekam kombinasi tombol unik anti-bentrok, *global listener* aktif saat aplikasi di-*minimize*, sakelar `Disable Hotkeys`, serta tombol & hotkey `Stop All`.
+- [x] **E2-S2** `[P]` *(Depends: E1-S3)* **[Covers: FR-05, RULE-05]** — Sistem Custom Global Hotkey: perekam kombinasi tombol unik anti-bentrok, *global listener* aktif saat aplikasi di-*minimize*, sakelar `Disable Hotkeys`, serta tombol & hotkey `Stop All` (Issue #9).
 - **🏁 Checkpoint Demo Epik 2:** Pengguna dapat mengimpor koleksi audio lokal sendiri, menetapkan custom hotkey bebas bentrok, memicu suara saat fokus di aplikasi lain, menonaktifkan hotkey sementara, dan membungkam audio via `Stop All`.
 
 ---
