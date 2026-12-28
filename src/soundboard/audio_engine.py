@@ -18,7 +18,7 @@ from soundboard.mixer import (
     decode_audio_file,
     mix_audio_buffers,
 )
-from soundboard.models import AudioDeviceConfig, MasterVolumes
+from soundboard.models import AudioDeviceConfig, MasterVolumes, clamp_volume
 
 
 @dataclass
@@ -51,6 +51,7 @@ class AudioEngine:
         self._lock = threading.Lock()
         self._voices: list[PlaybackVoice] = []
         self._mic_queue: deque[np.ndarray] = deque(maxlen=4)
+        self._decode_cache: dict[tuple[str, int], np.ndarray] = {}
 
         self._running = False
         self._thread: threading.Thread | None = None
@@ -68,6 +69,14 @@ class AudioEngine:
         """Update master gain settings live."""
         with self._lock:
             self.volumes = volumes
+
+    def set_sound_volume(self, sound_id: str, gain: float) -> None:
+        """Update gain of all currently active voices for sound_id in real time."""
+        clamped = clamp_volume(gain, default=1.0)
+        with self._lock:
+            for voice in self._voices:
+                if voice.sound_id == sound_id:
+                    voice.gain = clamped
 
     def configure_devices(self, devices: AudioDeviceConfig) -> None:
         """Apply new device selections and restart streams if engine is running."""
@@ -101,11 +110,18 @@ class AudioEngine:
         gain: float = 1.0,
         allow_overlap: bool = True,
     ) -> bool:
-        """Decode local audio file and start playing; return False on decode error."""
+        """Decode local audio file (with mtime cache) and play; return False on error."""
+        path_obj = Path(file_path)
         try:
-            samples = decode_audio_file(file_path)
+            cache_key = (str(path_obj.resolve()), path_obj.stat().st_mtime_ns)
+            samples = self._decode_cache.get(cache_key)
+            if samples is None:
+                samples = decode_audio_file(path_obj)
+                if len(self._decode_cache) >= 32:
+                    self._decode_cache.clear()
+                self._decode_cache[cache_key] = samples
         except Exception as exc:
-            self._set_error(f"Gagal memutar audio '{Path(file_path).name}': {exc}")
+            self._set_error(f"Gagal memutar audio '{path_obj.name}': {exc}")
             return False
         self.play_sound(sound_id, samples, gain=gain, allow_overlap=allow_overlap)
         return True

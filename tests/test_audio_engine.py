@@ -61,3 +61,21 @@ def test_audio_engine_handles_stream_open_failure_gracefully(monkeypatch):
     engine.start()
     assert "Broken Cable" in engine.last_error or "Device unavailable" in engine.last_error
     engine.stop()
+
+
+def test_audio_engine_polyphonic_and_live_volume_update():
+    engine = AudioEngine(devices=AudioDeviceConfig(), volumes=MasterVolumes(1.0, 1.0, 1.0))
+    s1 = np.full((2048, 2), 0.2, dtype=np.float32)
+    s2 = np.full((2048, 2), 0.4, dtype=np.float32)
+    engine.play_sound("snd-1", s1, gain=1.0, allow_overlap=True)
+    engine.play_sound("snd-2", s2, gain=0.5, allow_overlap=True)
+
+    assert engine.active_sound_ids() == {"snd-1", "snd-2"}
+
+    # Update snd-2 gain live before processing block
+    engine.set_sound_volume("snd-2", 1.0)
+    mic_zero = np.zeros((1024, 2), dtype=np.float32)
+    virtual_out, monitor_out, _ = engine.process_block(mic_zero, frames=1024)
+    assert np.allclose(virtual_out, 0.6)
+    assert np.allclose(monitor_out, 0.6)
+

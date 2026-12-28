@@ -137,3 +137,37 @@ def test_edit_sound_dialog_rejects_duplicate_hotkey():
     assert dialog.error_label.isHidden() is False
     assert "Airhorn" in dialog.error_label.text()
     assert dialog.result() == 0
+
+
+def test_main_window_volume_sliders_update_engine_and_autosave(tmp_path):
+    from soundboard.config_store import load_config
+
+    _get_offscreen_app()
+    cfg_path = tmp_path / "config.json"
+    wav_file = tmp_path / "hit.wav"
+    wav_file.write_bytes(b"RIFFfake")
+
+    window = MainWindow(
+        config=AppConfig(),
+        config_path=cfg_path,
+        hotkey_service=_make_fake_hotkey_service(),
+    )
+    window.import_sound_paths([wav_file])
+    sound_id = window.config.sounds[0].id
+    card = window._cards_by_id[sound_id]
+
+    card.volume_slider.setValue(150)
+    window.mic_slider.setValue(75)
+    window.virtual_slider.setValue(120)
+    window.monitor_slider.setValue(50)
+
+    assert window.audio_engine.volumes.mic == 0.75
+    assert window.audio_engine.volumes.virtual_output == 1.2
+    assert window.audio_engine.volumes.monitor == 0.5
+
+    reloaded = load_config(cfg_path)
+    assert reloaded.sounds[0].volume == 1.5
+    assert reloaded.volumes.mic == 0.75
+    assert reloaded.volumes.virtual_output == 1.2
+    assert reloaded.volumes.monitor == 0.5
+    window.close()

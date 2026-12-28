@@ -6,6 +6,7 @@ from soundboard.sound_library import (
     delete_sound_item,
     is_file_available,
     is_supported_audio,
+    set_sound_volume,
     update_sound_item,
 )
 
@@ -51,3 +52,10 @@ def test_update_and_delete_sound_item():
 
     remaining = delete_sound_item(updated, "a1")
     assert [i.id for i in remaining] == ["a2"]
+
+
+def test_set_sound_volume_updates_and_clamps():
+    items = [SoundItem(id="a1", name="One", file_path="C:/one.wav", volume=1.0)]
+    updated = set_sound_volume(items, "a1", 3.5)
+    assert updated[0].volume == 2.0
+

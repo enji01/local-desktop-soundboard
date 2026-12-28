@@ -3,7 +3,7 @@
 import uuid
 from pathlib import Path
 
-from soundboard.models import SoundItem
+from soundboard.models import SoundItem, clamp_volume
 
 SUPPORTED_EXTENSIONS = frozenset({".mp3", ".wav", ".ogg"})
 
@@ -79,3 +79,23 @@ def update_sound_item(
 def delete_sound_item(sounds: list[SoundItem], sound_id: str) -> list[SoundItem]:
     """Return list of SoundItems excluding the specified ID."""
     return [item for item in sounds if item.id != sound_id]
+
+
+def set_sound_volume(sounds: list[SoundItem], sound_id: str, volume: float) -> list[SoundItem]:
+    """Return updated SoundItems with clamped volume applied to matching sound_id."""
+    clamped = clamp_volume(volume, default=1.0)
+    updated: list[SoundItem] = []
+    for item in sounds:
+        if item.id == sound_id:
+            updated.append(
+                SoundItem(
+                    id=item.id,
+                    name=item.name,
+                    file_path=item.file_path,
+                    hotkey=item.hotkey,
+                    volume=clamped,
+                )
+            )
+        else:
+            updated.append(item)
+    return updated
