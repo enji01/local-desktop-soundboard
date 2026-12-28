@@ -1,7 +1,7 @@
-# [TECH SPEC] [FEAT] Issue #11: Pemutaran Polyphonic & Kontrol Volume Bertingkat Auto-Save
-- **Target GitHub Issue:** #11
-- **Branch Terkait:** `feature/issue-11-polyphonic-volume-mixer`
-- **Traceability (`PRD.md`):** `[Covers: FR-06, RULE-03, RULE-06]`
-- **Arsip Permanen:** `docs/specs/issue-11-feat-polyphonic-volume-mixer.md`
+# [TECH SPEC] [FEAT] Issue #13: Indikator Playing, Level Meter, Disconnect Guard, & Rilis v0.1.0
+- **Target GitHub Issue:** #13
+- **Branch Terkait:** `feature/issue-13-visual-feedback-ship`
+- **Traceability (`PRD.md`):** `[Covers: FR-07, RULE-07]`
+- **Arsip Permanen:** `docs/specs/issue-13-feat-visual-feedback-ship.md`
 
 Lihat rincian arsitektur dan Kontrak Antarmuka lengkap di berkas arsip permanen.

@@ -66,6 +66,12 @@ QLabel#MissingBadge {
     font-weight: 600;
 }
 
+QLabel#PlayingBadge {
+    color: #22C55E;
+    font-size: 11px;
+    font-weight: 600;
+}
+
 QPushButton {
     background-color: #252A34;
     color: #F3F4F6;
