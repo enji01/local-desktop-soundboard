@@ -32,7 +32,7 @@
 ---
 
 ## 🚀 Epik 3: Penyempurnaan "Etalase" (Polyphonic, Mixer Bertingkat, & Rilis)
-- [ ] **E3-S1** `[P]` *(Depends: E2-S1, E2-S2)* **[Covers: FR-06, RULE-03, RULE-06]** — Dukungan pemutaran bertumpuk (*polyphonic*) dan kontrol volume bertingkat (*slider* volume per-sound di kartu + 3 *slider* master mixer: Mic Asli, Output Virtual Mic, Monitor Headset) dengan *auto-save*.
+- [x] **E3-S1** `[P]` *(Depends: E2-S1, E2-S2)* **[Covers: FR-06, RULE-03, RULE-06]** — Dukungan pemutaran bertumpuk (*polyphonic*) dan kontrol volume bertingkat (*slider* volume per-sound di kartu + 3 *slider* master mixer: Mic Asli, Output Virtual Mic, Monitor Headset) dengan *auto-save* (Issue #11).
 - [ ] **E3-S2** *(Depends: E3-S1)* **[Covers: FR-07, RULE-07]** — Umpan balik visual & tema *Dark Studio*: indikator visual kartu yang sedang berbunyi, *audio level meter* sederhana di bar bawah, penanganan perangkat audio terputus secara aman, serta pembungkusan rilis (`/ship`).
 - **🏁 Checkpoint Demo Epik 3:** Aplikasi Local Desktop Soundboard berantarmuka sederhana siap dipakai harian pada Discord, OBS, Google Meet, dan Zoom.
 

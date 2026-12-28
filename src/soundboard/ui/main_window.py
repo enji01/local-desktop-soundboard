@@ -23,11 +23,12 @@ from PySide6.QtWidgets import (
 from soundboard.audio_engine import AudioEngine
 from soundboard.config_store import save_config
 from soundboard.hotkey_manager import GlobalHotkeyService
-from soundboard.models import AppConfig, SoundItem
+from soundboard.models import AppConfig, MasterVolumes, SoundItem
 from soundboard.sound_library import (
     create_sound_item,
     delete_sound_item,
     is_file_available,
+    set_sound_volume,
     update_sound_item,
 )
 from soundboard.ui.audio_setup_dialog import AudioSetupDialog
@@ -174,6 +175,9 @@ class MainWindow(QMainWindow):
         self.monitor_slider, self.monitor_value_label = self._create_mixer_slider(
             "Monitor", self.config.volumes.monitor, layout
         )
+        self.mic_slider.valueChanged.connect(self._on_master_volume_changed)
+        self.virtual_slider.valueChanged.connect(self._on_master_volume_changed)
+        self.monitor_slider.valueChanged.connect(self._on_master_volume_changed)
 
         meter_col = QVBoxLayout()
         meter_col.setSpacing(4)
@@ -270,6 +274,7 @@ class MainWindow(QMainWindow):
             card.play_requested.connect(self.play_sound_by_id)
             card.edit_requested.connect(self.edit_sound_by_id)
             card.delete_requested.connect(self.delete_sound_by_id)
+            card.volume_changed.connect(self._on_sound_volume_changed)
             self._cards_by_id[sound.id] = card
             self.grid_layout.addWidget(card, idx // GRID_COLUMNS, idx % GRID_COLUMNS)
 
@@ -374,6 +379,20 @@ class MainWindow(QMainWindow):
     def _on_toggle_hotkeys(self, checked: bool) -> None:
         self.config.hotkeys_disabled = checked
         self.hotkey_service.set_disabled(checked)
+        self._persist_and_notify()
+
+    def _on_sound_volume_changed(self, sound_id: str, volume: float) -> None:
+        self.config.sounds = set_sound_volume(self.config.sounds, sound_id, volume)
+        self.audio_engine.set_sound_volume(sound_id, volume)
+        self._persist_and_notify()
+
+    def _on_master_volume_changed(self, _value: int) -> None:
+        self.config.volumes = MasterVolumes(
+            mic=self.mic_slider.value() / 100.0,
+            virtual_output=self.virtual_slider.value() / 100.0,
+            monitor=self.monitor_slider.value() / 100.0,
+        )
+        self.audio_engine.update_volumes(self.config.volumes)
         self._persist_and_notify()
 
     def open_audio_setup(self) -> None:
