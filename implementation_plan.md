@@ -1,7 +1,7 @@
-# [TECH SPEC] [FEAT] Issue #7: Manajemen Koleksi Audio Lokal, Deteksi File Hilang, & Edit Dialog
-- **Target GitHub Issue:** #7
-- **Branch Terkait:** `feature/issue-7-sound-library-crud`
-- **Traceability (`PRD.md`):** `[Covers: FR-04, RULE-04]`
-- **Arsip Permanen:** `docs/specs/issue-07-feat-sound-library-crud.md`
+# [TECH SPEC] [FEAT] Issue #9: Sistem Custom Global Hotkey, Anti-Bentrok, & Stop All
+- **Target GitHub Issue:** #9
+- **Branch Terkait:** `feature/issue-9-global-hotkeys`
+- **Traceability (`PRD.md`):** `[Covers: FR-05, RULE-05]`
+- **Arsip Permanen:** `docs/specs/issue-09-feat-global-hotkeys.md`
 
 Lihat rincian arsitektur dan Kontrak Antarmuka lengkap di berkas arsip permanen.

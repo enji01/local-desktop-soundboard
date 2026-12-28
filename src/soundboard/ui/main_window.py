@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from soundboard.audio_engine import AudioEngine
 from soundboard.config_store import save_config
+from soundboard.hotkey_manager import GlobalHotkeyService
 from soundboard.models import AppConfig, SoundItem
 from soundboard.sound_library import (
     create_sound_item,
@@ -36,6 +37,13 @@ from soundboard.ui.sound_card import SoundCard
 GRID_COLUMNS = 3
 
 
+class HotkeyBridge(QObject):
+    """Thread-safe Qt signal bridge from pynput daemon thread to UI main thread."""
+
+    sound_triggered = Signal(str)
+    stop_all_triggered = Signal()
+
+
 class MainWindow(QMainWindow):
     """Primary desktop window with Header Bar, Sound Pad Grid, and Master Audio Bar."""
 
@@ -44,6 +52,7 @@ class MainWindow(QMainWindow):
         config: AppConfig,
         config_path: Path | None = None,
         audio_engine: AudioEngine | None = None,
+        hotkey_service: GlobalHotkeyService | None = None,
         on_config_changed: Callable[[AppConfig], None] | None = None,
     ) -> None:
         super().__init__()
@@ -54,6 +63,13 @@ class MainWindow(QMainWindow):
             devices=config.devices,
             volumes=config.volumes,
         )
+        self._hotkey_bridge = HotkeyBridge(self)
+        self._hotkey_bridge.sound_triggered.connect(self.play_sound_by_id)
+        self._hotkey_bridge.stop_all_triggered.connect(self.audio_engine.stop_all)
+        self.hotkey_service = hotkey_service or GlobalHotkeyService(
+            on_trigger=self._hotkey_bridge.sound_triggered.emit,
+            on_stop_all=self._hotkey_bridge.stop_all_triggered.emit,
+        )
         self._cards_by_id: dict[str, SoundCard] = {}
 
         self.setWindowTitle("Local Desktop Soundboard")
@@ -62,6 +78,7 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self.refresh_grid()
+        self.sync_hotkeys()
 
     def _build_ui(self) -> None:
         root = QWidget()
@@ -310,7 +327,12 @@ class MainWindow(QMainWindow):
         item = self._find_sound(sound_id)
         if item is None:
             return
-        dialog = EditSoundDialog(item, parent=self)
+        dialog = EditSoundDialog(
+            item,
+            existing_sounds=self.config.sounds,
+            stop_all_hotkey=self.config.stop_all_hotkey,
+            parent=self,
+        )
         if dialog.exec() != EditSoundDialog.DialogCode.Accepted:
             return
         if dialog.delete_confirmed:
@@ -326,13 +348,23 @@ class MainWindow(QMainWindow):
             hotkey=new_hotkey,
         )
         self._persist_and_notify()
+        self.sync_hotkeys()
         self.refresh_grid()
 
     def delete_sound_by_id(self, sound_id: str) -> None:
         """Remove sound item from configuration and refresh grid."""
         self.config.sounds = delete_sound_item(self.config.sounds, sound_id)
         self._persist_and_notify()
+        self.sync_hotkeys()
         self.refresh_grid()
+
+    def sync_hotkeys(self) -> None:
+        """Apply current sound hotkeys and Disable Hotkeys toggle to listener."""
+        self.hotkey_service.update_bindings(
+            sounds=self.config.sounds,
+            stop_all_hotkey=self.config.stop_all_hotkey,
+            disabled=self.config.hotkeys_disabled,
+        )
 
     def _persist_and_notify(self) -> None:
         save_config(self.config, self._config_path)
@@ -341,6 +373,7 @@ class MainWindow(QMainWindow):
 
     def _on_toggle_hotkeys(self, checked: bool) -> None:
         self.config.hotkeys_disabled = checked
+        self.hotkey_service.set_disabled(checked)
         self._persist_and_notify()
 
     def open_audio_setup(self) -> None:
@@ -352,6 +385,7 @@ class MainWindow(QMainWindow):
             self._persist_and_notify()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """Stop audio engine streams cleanly on window close."""
+        """Stop global hotkey listener and audio engine streams cleanly on close."""
+        self.hotkey_service.stop()
         self.audio_engine.stop()
         super().closeEvent(event)
