@@ -19,7 +19,7 @@
 
 - [x] **E1-S1** *(Blocking Prerequisite)* **[Covers: FR-01, RULE-01, RULE-06]** — Inisialisasi struktur proyek Python (`PySide6`) beserta sistem baca-tulis konfigurasi persisten di `%APPDATA%/Soundboard/config.json` (Issue #1).
 - [x] **E1-S2** *(Depends: E1-S1)* **[Covers: FR-02, RULE-07]** — Pembangunan kerangka Jendela Utama (*Header Bar*, *Sound Pad Grid*, *Master Audio Bar*) dan Dialog Pengaturan Perangkat Audio (pemilihan Mic Fisik, Virtual Cable Output, Monitor Headset, serta panduan singkat jika Virtual Cable belum terdeteksi) (Issue #3).
-- [ ] **E1-S3** *(Depends: E1-S2)* **[Covers: FR-03, RULE-02, RULE-03]** — Mesin Audio Dual-Output inti (*real-time Audio Mixer* menggabungkan sinyal Mic Fisik + pemutaran 1 file audio uji menuju Virtual Audio Cable dan Monitor Headset sekaligus).
+- [x] **E1-S3** *(Depends: E1-S2)* **[Covers: FR-03, RULE-02, RULE-03]** — Mesin Audio Dual-Output inti (*real-time Audio Mixer* menggabungkan sinyal Mic Fisik + pemutaran 1 file audio uji menuju Virtual Audio Cable dan Monitor Headset sekaligus) (Issue #5).
 - **🏁 Checkpoint Demo Epik 1:** Perangkat Mic Fisik, Virtual Cable, dan Headset dapat dipilih di aplikasi, lalu suara bicara + 1 klip audio uji terbukti keluar bersamaan di Discord / Google Meet / Zoom dan di headset lokal.
 
 ---
