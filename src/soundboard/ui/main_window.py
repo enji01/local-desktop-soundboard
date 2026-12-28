@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -21,8 +22,18 @@ from PySide6.QtWidgets import (
 
 from soundboard.audio_engine import AudioEngine
 from soundboard.config_store import save_config
-from soundboard.models import AppConfig
+from soundboard.models import AppConfig, SoundItem
+from soundboard.sound_library import (
+    create_sound_item,
+    delete_sound_item,
+    is_file_available,
+    update_sound_item,
+)
 from soundboard.ui.audio_setup_dialog import AudioSetupDialog
+from soundboard.ui.edit_sound_dialog import EditSoundDialog
+from soundboard.ui.sound_card import SoundCard
+
+GRID_COLUMNS = 3
 
 
 class MainWindow(QMainWindow):
@@ -43,6 +54,7 @@ class MainWindow(QMainWindow):
             devices=config.devices,
             volumes=config.volumes,
         )
+        self._cards_by_id: dict[str, SoundCard] = {}
 
         self.setWindowTitle("Local Desktop Soundboard")
         self.resize(920, 620)
@@ -60,6 +72,20 @@ class MainWindow(QMainWindow):
         main_layout.setSpacing(12)
 
         main_layout.addWidget(self._build_header_bar())
+
+        self.status_banner = QFrame()
+        self.status_banner.setObjectName("ErrorBanner")
+        self.status_banner.setVisible(False)
+        status_layout = QHBoxLayout(self.status_banner)
+        status_layout.setContentsMargins(12, 8, 12, 8)
+        self.status_label = QLabel("")
+        self.status_label.setWordWrap(True)
+        dismiss_btn = QPushButton("Tutup")
+        dismiss_btn.clicked.connect(lambda: self.status_banner.setVisible(False))
+        status_layout.addWidget(self.status_label, stretch=1)
+        status_layout.addWidget(dismiss_btn)
+        main_layout.addWidget(self.status_banner)
+
         main_layout.addWidget(self._build_sound_grid_area(), stretch=1)
         main_layout.addWidget(self._build_master_audio_bar())
 
@@ -78,6 +104,7 @@ class MainWindow(QMainWindow):
 
         self.import_btn = QPushButton("+ Import Sound")
         self.import_btn.setObjectName("PrimaryButton")
+        self.import_btn.clicked.connect(self.import_sounds_dialog)
         layout.addWidget(self.import_btn)
 
         layout.addStretch()
@@ -177,8 +204,14 @@ class MainWindow(QMainWindow):
         parent_layout.addLayout(col, stretch=1)
         return slider, val_label
 
+    def show_status_message(self, message: str) -> None:
+        """Display non-blocking warning/error message in banner."""
+        self.status_label.setText(message)
+        self.status_banner.setVisible(bool(message))
+
     def refresh_grid(self) -> None:
-        """Render Empty State when no sounds are imported."""
+        """Render Empty State or SoundCard grid from current configuration."""
+        self._cards_by_id.clear()
         while self.grid_layout.count():
             item = self.grid_layout.takeAt(0)
             widget = item.widget()
@@ -202,11 +235,104 @@ class MainWindow(QMainWindow):
 
             self.empty_import_btn = QPushButton("+ Import Sound")
             self.empty_import_btn.setObjectName("PrimaryButton")
+            self.empty_import_btn.clicked.connect(self.import_sounds_dialog)
 
             empty_layout.addWidget(title)
             empty_layout.addWidget(subtitle)
             empty_layout.addWidget(self.empty_import_btn, alignment=Qt.AlignmentFlag.AlignCenter)
             self.grid_layout.addWidget(empty_card, 0, 0)
+            return
+
+        active_ids = self.audio_engine.active_sound_ids()
+        for idx, sound in enumerate(self.config.sounds):
+            card = SoundCard(
+                item=sound,
+                file_available=is_file_available(sound),
+                is_playing=sound.id in active_ids,
+            )
+            card.play_requested.connect(self.play_sound_by_id)
+            card.edit_requested.connect(self.edit_sound_by_id)
+            card.delete_requested.connect(self.delete_sound_by_id)
+            self._cards_by_id[sound.id] = card
+            self.grid_layout.addWidget(card, idx // GRID_COLUMNS, idx % GRID_COLUMNS)
+
+        row_count = (len(self.config.sounds) + GRID_COLUMNS - 1) // GRID_COLUMNS
+        self.grid_layout.setRowStretch(row_count, 1)
+
+    def import_sounds_dialog(self) -> None:
+        """Open file picker and import selected local audio files."""
+        paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Impor File Audio Lokal",
+            "",
+            "Audio Files (*.mp3 *.wav *.ogg)",
+        )
+        if not paths:
+            return
+        self.import_sound_paths(paths)
+
+    def import_sound_paths(self, paths: list[str | Path]) -> None:
+        """Add valid local audio files into configuration and refresh grid."""
+        errors: list[str] = []
+        for path in paths:
+            try:
+                new_item = create_sound_item(path, self.config.sounds)
+                self.config.sounds.append(new_item)
+            except ValueError as exc:
+                errors.append(str(exc))
+
+        self._persist_and_notify()
+        self.refresh_grid()
+        if errors:
+            self.show_status_message(" | ".join(errors))
+
+    def _find_sound(self, sound_id: str) -> SoundItem | None:
+        for item in self.config.sounds:
+            if item.id == sound_id:
+                return item
+        return None
+
+    def play_sound_by_id(self, sound_id: str) -> None:
+        """Play sound item if file exists, otherwise show non-crashing relocation notice."""
+        item = self._find_sound(sound_id)
+        if item is None:
+            return
+        if not is_file_available(item):
+            self.show_status_message(
+                f"File untuk '{item.name}' tidak ditemukan. Klik Edit untuk memilih ulang file."
+            )
+            self.refresh_grid()
+            return
+        self.audio_engine.play_file(item.id, item.file_path, gain=item.volume)
+
+    def edit_sound_by_id(self, sound_id: str) -> None:
+        """Open EditSoundDialog for renaming, relocating path, or deleting item."""
+        item = self._find_sound(sound_id)
+        if item is None:
+            return
+        dialog = EditSoundDialog(item, parent=self)
+        if dialog.exec() != EditSoundDialog.DialogCode.Accepted:
+            return
+        if dialog.delete_confirmed:
+            self.delete_sound_by_id(sound_id)
+            return
+
+        new_name, new_path, new_hotkey = dialog.values()
+        self.config.sounds = update_sound_item(
+            self.config.sounds,
+            sound_id=sound_id,
+            name=new_name,
+            file_path=new_path,
+            hotkey=new_hotkey,
+        )
+        self._persist_and_notify()
+        self.refresh_grid()
+
+    def delete_sound_by_id(self, sound_id: str) -> None:
+        """Remove sound item from configuration and refresh grid."""
+        self.config.sounds = delete_sound_item(self.config.sounds, sound_id)
+        self._persist_and_notify()
+        self.refresh_grid()
 
     def _persist_and_notify(self) -> None:
         save_config(self.config, self._config_path)
