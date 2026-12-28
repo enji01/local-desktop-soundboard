@@ -1,7 +1,7 @@
-# [TECH SPEC] [ARCH] Issue #1: Inisialisasi Struktur Proyek Python & Config Persisten %APPDATA%
-- **Target GitHub Issue:** #1
-- **Branch Terkait:** `feature/issue-1-project-skeleton-config`
-- **Traceability (`PRD.md`):** `[Covers: FR-01, RULE-01, RULE-06]`
-- **Arsip Permanen:** `docs/specs/issue-01-arch-project-skeleton-config.md`
+# [TECH SPEC] [FEAT] Issue #3: Kerangka UI Utama Dark Studio & Dialog Setup Perangkat Audio
+- **Target GitHub Issue:** #3
+- **Branch Terkait:** `feature/issue-3-ui-shell-audio-setup`
+- **Traceability (`PRD.md`):** `[Covers: FR-02, RULE-07]`
+- **Arsip Permanen:** `docs/specs/issue-03-feat-ui-shell-audio-setup.md`
 
-Lihat detail lengkap pada arsip permanen di atas.
+Lihat rincian arsitektur dan Kontrak Antarmuka lengkap di berkas arsip permanen.
