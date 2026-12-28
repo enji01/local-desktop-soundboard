@@ -1,0 +1,19 @@
+# FORGE: Lindungi kredensial lokal MCP (PAT, DB password, API key) dari commit Git
+.agents/mcp_config.json
+
+# Python & virtual environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Local OS & env files
+.env
+.DS_Store
+Thumbs.db
