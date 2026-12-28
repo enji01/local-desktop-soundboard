@@ -76,3 +76,28 @@ def test_audio_setup_dialog_warning_banner_visibility(monkeypatch):
     assert dialog_with_cable.warning_banner.isHidden() is True
     selected = dialog_with_cable.selected_devices()
     assert selected.virtual_output_device == "CABLE Input (VB-Audio Virtual Cable)"
+
+
+def test_main_window_imports_sounds_and_flags_missing_file(tmp_path):
+    _get_offscreen_app()
+    cfg_path = tmp_path / "config.json"
+    wav_file = tmp_path / "boom.wav"
+    wav_file.write_bytes(b"RIFFfake")
+
+    window = MainWindow(config=AppConfig(), config_path=cfg_path)
+    window.import_sound_paths([wav_file])
+
+    assert len(window.config.sounds) == 1
+    sound_id = window.config.sounds[0].id
+    card = window._cards_by_id[sound_id]
+    assert card.file_available is True
+    assert card.missing_label.isHidden() is True
+
+    wav_file.unlink()
+    window.play_sound_by_id(sound_id)
+    assert window.status_banner.isHidden() is False
+    assert window._cards_by_id[sound_id].file_available is False
+
+    window.delete_sound_by_id(sound_id)
+    assert window.config.sounds == []
+
